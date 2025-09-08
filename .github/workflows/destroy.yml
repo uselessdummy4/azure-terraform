@@ -1,0 +1,48 @@
+name: Delete Terraform Backend
+
+on:
+  workflow_dispatch:
+
+jobs:
+  delete_backend:
+    runs-on: ubuntu-latest
+    env:
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      AZURE_USERNAME: ${{ secrets.AZURE_USERNAME }}
+      AZURE_PASSWORD: ${{ secrets.AZURE_PASSWORD }}
+      RESOURCE_GROUP: "1-d5da68b1-playground-sandbox"
+      STORAGE_ACCOUNT: "terraform-backend"
+      CONTAINER_NAME: "tfstate"
+
+    steps:
+    - name: Checkout Repo
+      uses: actions/checkout@v3
+
+    - name: Login to Azure
+      uses: azure/login@v1
+      with:
+        username: ${{ env.AZURE_USERNAME }}
+        password: ${{ env.AZURE_PASSWORD }}
+
+    - name: Check and Delete Container
+      run: |
+        container_exists=$(az storage container exists \
+          --name $CONTAINER_NAME \
+          --account-name $STORAGE_ACCOUNT \
+          --query "exists" -o tsv)
+        if [ "$container_exists" = "true" ]; then
+          echo "Container exists, deleting..."
+          az storage container delete --name $CONTAINER_NAME --account-name $STORAGE_ACCOUNT
+        else
+          echo "Container does not exist."
+        fi
+
+    - name: Check and Delete Storage Account
+      run: |
+        sa_exists=$(az storage account check-name --name $STORAGE_ACCOUNT --query "nameAvailable" -o tsv)
+        if [ "$sa_exists" = "false" ]; then
+          echo "Storage account exists, deleting..."
+          az storage account delete --name $STORAGE_ACCOUNT --resource-group $RESOURCE_GROUP --yes
+        else
+          echo "Storage account does not exist."
+        fi
